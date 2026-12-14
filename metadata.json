@@ -1,0 +1,6 @@
+{
+  "name": "Sistem Pengurusan Tasmik Al-Quran",
+  "description": "Sistem pengurusan bersepadu rekod tasmik Al-Quran, pemantauan hafazan murid, pengurusan guru dan kelas, serta laporan prestasi PDF dan Excel.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

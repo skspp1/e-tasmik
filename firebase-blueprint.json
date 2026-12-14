@@ -1,0 +1,186 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Akaun pengguna sistem e-Tasmik Sekolah dengan peranan admin, teacher, atau student.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "nama": { "type": "string", "maxLength": 120 },
+        "emel": { "type": "string", "format": "email", "maxLength": 120 },
+        "role": { "type": "string", "enum": ["admin", "teacher", "student"] },
+        "noTelefon": { "type": "string", "maxLength": 30 },
+        "status": { "type": "string", "enum": ["Aktif", "Tidak Aktif"] },
+        "linkedEntityId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string" },
+        "createdBy": { "type": "string" }
+      },
+      "required": ["id", "nama", "emel", "role", "status", "createdAt", "createdBy"]
+    },
+    "Teacher": {
+      "title": "Teacher",
+      "description": "Profil guru pembimbing tasmik.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "teacherCode": { "type": "string", "maxLength": 32 },
+        "nama": { "type": "string", "maxLength": 120 },
+        "emel": { "type": "string", "maxLength": 120 },
+        "noTelefon": { "type": "string", "maxLength": 30 },
+        "status": { "type": "string", "enum": ["Aktif", "Tidak Aktif"] },
+        "createdAt": { "type": "string" },
+        "createdBy": { "type": "string" }
+      },
+      "required": ["id", "teacherCode", "nama", "emel", "noTelefon", "status", "createdAt", "createdBy"]
+    },
+    "Student": {
+      "title": "Student",
+      "description": "Profil murid peserta program tasmik.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "studentCode": { "type": "string", "maxLength": 32 },
+        "nama": { "type": "string", "maxLength": 120 },
+        "noPengenalan": { "type": "string", "maxLength": 32 },
+        "tahunTingkatan": { "type": "string", "maxLength": 40 },
+        "classId": { "type": "string", "maxLength": 128 },
+        "teacherId": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "enum": ["Aktif", "Perlu Bimbingan", "Tidak Aktif"] },
+        "createdAt": { "type": "string" },
+        "createdBy": { "type": "string" }
+      },
+      "required": ["id", "studentCode", "nama", "noPengenalan", "tahunTingkatan", "classId", "teacherId", "status", "createdAt", "createdBy"]
+    },
+    "SchoolClass": {
+      "title": "SchoolClass",
+      "description": "Maklumat kelas dan guru pembimbing tasmik.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "namaKelas": { "type": "string", "maxLength": 80 },
+        "tahunTingkatan": { "type": "string", "maxLength": 40 },
+        "teacherId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string" },
+        "createdBy": { "type": "string" }
+      },
+      "required": ["id", "namaKelas", "tahunTingkatan", "teacherId", "createdAt", "createdBy"]
+    },
+    "TasmiqRecord": {
+      "title": "TasmiqRecord",
+      "description": "Rekod sesi tasmik digital guru termasuk bacaan surah/ayat, penilaian 5 aspek, keputusan dan catatan.",
+      "type": "object",
+      "properties": {
+        "recordId": { "type": "string", "maxLength": 128 },
+        "studentId": { "type": "string", "maxLength": 128 },
+        "teacherId": { "type": "string", "maxLength": 128 },
+        "classId": { "type": "string", "maxLength": 128 },
+        "sessionDate": { "type": "string", "maxLength": 20 },
+        "reading": {
+          "type": "object",
+          "properties": {
+            "surahNumber": { "type": "number" },
+            "surahName": { "type": "string", "maxLength": 80 },
+            "startAyah": { "type": "number" },
+            "endAyah": { "type": "number" },
+            "readingType": { "type": "string", "enum": ["Hafazan Baharu", "Murajaah / Ulangan", "Tilawah Al-Quran"] }
+          },
+          "required": ["surahNumber", "surahName", "startAyah", "endAyah", "readingType"]
+        },
+        "assessments": {
+          "type": "object",
+          "properties": {
+            "fluency": { "type": "string", "enum": ["Cemerlang", "Baik", "Memuaskan", "Perlu bimbingan"] },
+            "tajwid": { "type": "string", "enum": ["Cemerlang", "Baik", "Memuaskan", "Perlu bimbingan"] },
+            "makhraj": { "type": "string", "enum": ["Cemerlang", "Baik", "Memuaskan", "Perlu bimbingan"] },
+            "pronunciation": { "type": "string", "enum": ["Cemerlang", "Baik", "Memuaskan", "Perlu bimbingan"] },
+            "fluencyQuality": { "type": "string", "enum": ["Cemerlang", "Baik", "Memuaskan", "Perlu bimbingan"] }
+          },
+          "required": ["fluency", "tajwid", "makhraj", "pronunciation", "fluencyQuality"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Selesai dan menguasai", "Selesai dengan pembetulan", "Perlu mengulang", "Belum selesai"]
+        },
+        "teacherNotes": { "type": "string", "maxLength": 1000 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": [
+        "recordId",
+        "studentId",
+        "teacherId",
+        "classId",
+        "sessionDate",
+        "reading",
+        "assessments",
+        "status",
+        "teacherNotes",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Assessment": {
+      "title": "Assessment",
+      "description": "Penilaian terperinci 5 aspek bacaan al-Quran yang disahkan oleh guru.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "tarikh": { "type": "string" },
+        "studentId": { "type": "string" },
+        "teacherId": { "type": "string" },
+        "kelancaran": { "type": "string" },
+        "tajwid": { "type": "string" },
+        "makhraj": { "type": "string" },
+        "sebutan": { "type": "string" },
+        "kefasihan": { "type": "string" },
+        "catatanGuru": { "type": "string", "maxLength": 500 },
+        "disahkanOlehGuru": { "type": "boolean" },
+        "createdAt": { "type": "string" },
+        "createdBy": { "type": "string" }
+      },
+      "required": ["id", "tarikh", "studentId", "teacherId", "kelancaran", "tajwid", "makhraj", "sebutan", "kefasihan", "disahkanOlehGuru", "createdAt", "createdBy"]
+    },
+    "AcademicSession": {
+      "title": "AcademicSession",
+      "description": "Penggal dan tahun akademik sekolah.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "namaSesi": { "type": "string" },
+        "tarikhMula": { "type": "string" },
+        "tarikhTamat": { "type": "string" },
+        "aktif": { "type": "boolean" },
+        "createdAt": { "type": "string" },
+        "createdBy": { "type": "string" }
+      },
+      "required": ["id", "namaSesi", "tarikhMula", "tarikhTamat", "aktif", "createdAt", "createdBy"]
+    },
+    "SchoolSettings": {
+      "title": "SchoolSettings",
+      "description": "Tetapan sekolah dan parameter pelaksanaan program tasmik.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "namaSekolah": { "type": "string" },
+        "kodSekolah": { "type": "string" },
+        "alamat": { "type": "string" },
+        "sasaranJuzukTahunan": { "type": "number" },
+        "createdAt": { "type": "string" },
+        "createdBy": { "type": "string" }
+      },
+      "required": ["id", "namaSekolah", "kodSekolah", "createdAt", "createdBy"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": { "schema": "UserAccount", "description": "Koleksi pengguna dan peranan RBAC" },
+    "/teachers/{teacherId}": { "schema": "Teacher", "description": "Koleksi guru tasmik" },
+    "/students/{studentId}": { "schema": "Student", "description": "Koleksi murid tasmik" },
+    "/classes/{classId}": { "schema": "SchoolClass", "description": "Koleksi kelas dan pembimbing" },
+    "/tasmiqRecords/{recordId}": { "schema": "TasmiqRecord", "description": "Koleksi rekod borang tasmik digital guru" },
+    "/assessments/{assessmentId}": { "schema": "Assessment", "description": "Koleksi penilaian 5 aspek bacaan" },
+    "/academicSessions/{sessionId}": { "schema": "AcademicSession", "description": "Koleksi sesi akademik" },
+    "/schoolSettings/{settingId}": { "schema": "SchoolSettings", "description": "Tetapan sistem sekolah" }
+  }
+}

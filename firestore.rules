@@ -1,0 +1,209 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function userDocPath() {
+      return /databases/$(database)/documents/users/$(request.auth.uid);
+    }
+
+    function hasUserProfile() {
+      return isSignedIn() && exists(userDocPath());
+    }
+
+    function userRole() {
+      return get(userDocPath()).data.role;
+    }
+
+    function linkedEntityId() {
+      return get(userDocPath()).data.linkedEntityId;
+    }
+
+    function isAdmin() {
+      return hasUserProfile() && userRole() == 'admin';
+    }
+
+    function isTeacher() {
+      return hasUserProfile() && userRole() == 'teacher';
+    }
+
+    function isStudent() {
+      return hasUserProfile() && userRole() == 'student';
+    }
+
+    function isAssignedTeacherForStudent(studentId) {
+      return isTeacher() &&
+        exists(/databases/$(database)/documents/students/$(studentId)) &&
+        get(/databases/$(database)/documents/students/$(studentId)).data.teacherId == linkedEntityId();
+    }
+
+    function isValidAssessmentGrade(grade) {
+      return grade in ['Cemerlang', 'Baik', 'Memuaskan', 'Perlu bimbingan'];
+    }
+
+    function isValidTasmiqStatus(st) {
+      return st in ['Selesai dan menguasai', 'Selesai dengan pembetulan', 'Perlu mengulang', 'Belum selesai'];
+    }
+
+    function isValidReadingType(rt) {
+      return rt in ['Hafazan Baharu', 'Murajaah / Ulangan', 'Tilawah Al-Quran'];
+    }
+
+    function isValidTasmiqPayload(data, recordId) {
+      return data.keys().hasAll([
+          'recordId', 'studentId', 'teacherId', 'classId', 'sessionDate',
+          'reading', 'assessments', 'status', 'teacherNotes', 'createdBy',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.recordId == recordId &&
+        isValidId(data.studentId) &&
+        isValidId(data.teacherId) &&
+        isValidId(data.classId) &&
+        data.sessionDate is string && data.sessionDate.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+        data.reading is map &&
+        data.reading.surahNumber is int &&
+        data.reading.surahNumber >= 1 && data.reading.surahNumber <= 114 &&
+        data.reading.surahName is string && data.reading.surahName.size() > 0 && data.reading.surahName.size() <= 80 &&
+        data.reading.startAyah is int && data.reading.startAyah >= 1 &&
+        data.reading.endAyah is int && data.reading.endAyah >= data.reading.startAyah && data.reading.endAyah <= 286 &&
+        isValidReadingType(data.reading.readingType) &&
+        data.assessments is map &&
+        isValidAssessmentGrade(data.assessments.fluency) &&
+        isValidAssessmentGrade(data.assessments.tajwid) &&
+        isValidAssessmentGrade(data.assessments.makhraj) &&
+        isValidAssessmentGrade(data.assessments.pronunciation) &&
+        isValidAssessmentGrade(data.assessments.fluencyQuality) &&
+        isValidTasmiqStatus(data.status) &&
+        data.teacherNotes is string && data.teacherNotes.size() > 0 && data.teacherNotes.size() <= 1000 &&
+        data.createdBy is string && data.createdBy.size() > 0 && data.createdBy.size() <= 128;
+    }
+
+    // 1. users: Pentadbir urus semua; pengguna hanya baca profil sendiri & dilarang menaikkan peranan sendiri
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isAdmin() || (isSignedIn() && request.auth.uid == userId));
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) && isAdmin() &&
+        request.resource.data.role in ['admin', 'teacher', 'student'];
+      allow update: if isValidId(userId) && (
+        isAdmin() ||
+        (
+          isSignedIn() &&
+          request.auth.uid == userId &&
+          request.resource.data.role == resource.data.role &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nama', 'noTelefon'])
+        )
+      );
+      allow delete: if isValidId(userId) && isAdmin() && request.auth.uid != userId;
+    }
+
+    // 2. teachers: Pentadbir urus penuh; guru & murid boleh baca direktori guru
+    match /teachers/{teacherId} {
+      allow get: if isValidId(teacherId) && hasUserProfile();
+      allow list: if hasUserProfile();
+      allow create, update, delete: if isValidId(teacherId) && isAdmin();
+    }
+
+    // 3. students: Pentadbir urus penuh; guru hanya baca/lihat murid seliaan; murid hanya baca profil sendiri
+    match /students/{studentId} {
+      allow get: if isValidId(studentId) && (
+        isAdmin() ||
+        (isTeacher() && resource.data.teacherId == linkedEntityId()) ||
+        (isStudent() && linkedEntityId() == studentId)
+      );
+      allow list: if isAdmin() ||
+        (isTeacher() && resource.data.teacherId == linkedEntityId()) ||
+        (isStudent() && resource.data.id == linkedEntityId());
+      allow create, update, delete: if isValidId(studentId) && isAdmin();
+    }
+
+    // 4. classes: Pentadbir urus penuh; guru & murid boleh baca maklumat kelas
+    match /classes/{classId} {
+      allow get: if isValidId(classId) && hasUserProfile();
+      allow list: if hasUserProfile();
+      allow create, update, delete: if isValidId(classId) && isAdmin();
+    }
+
+    // 5. tasmiqRecords: Pentadbir semua; guru hanya rekod murid di bawah seliaan; murid baca rekod sendiri sahaja (dilarang ubah)
+    match /tasmiqRecords/{recordId} {
+      allow get: if isValidId(recordId) && (
+        isAdmin() ||
+        (isTeacher() && resource.data.teacherId == linkedEntityId()) ||
+        (isStudent() && resource.data.studentId == linkedEntityId())
+      );
+      allow list: if isAdmin() ||
+        (isTeacher() && resource.data.teacherId == linkedEntityId()) ||
+        (isStudent() && resource.data.studentId == linkedEntityId());
+      allow create: if isValidId(recordId) &&
+        isValidTasmiqPayload(request.resource.data, recordId) &&
+        request.resource.data.createdBy == request.auth.uid &&
+        request.resource.data.createdAt == request.time &&
+        request.resource.data.updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (isTeacher() && request.resource.data.teacherId == linkedEntityId() && isAssignedTeacherForStudent(request.resource.data.studentId))
+        );
+      allow update: if isValidId(recordId) &&
+        isValidTasmiqPayload(request.resource.data, recordId) &&
+        request.resource.data.recordId == resource.data.recordId &&
+        request.resource.data.createdBy == resource.data.createdBy &&
+        request.resource.data.createdAt == resource.data.createdAt &&
+        request.resource.data.updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            isTeacher() &&
+            resource.data.teacherId == linkedEntityId() &&
+            request.resource.data.teacherId == linkedEntityId() &&
+            isAssignedTeacherForStudent(request.resource.data.studentId)
+          )
+        );
+      allow delete: if isValidId(recordId) && (
+        isAdmin() ||
+        (isTeacher() && resource.data.teacherId == linkedEntityId())
+      );
+    }
+
+    // 6. assessments: Pentadbir semua; guru hanya penilaian murid di bawah seliaan; murid baca sahaja & dilarang ubah
+    match /assessments/{assessmentId} {
+      allow get: if isValidId(assessmentId) && (
+        isAdmin() ||
+        (isTeacher() && resource.data.teacherId == linkedEntityId()) ||
+        (isStudent() && resource.data.studentId == linkedEntityId())
+      );
+      allow list: if isAdmin() ||
+        (isTeacher() && resource.data.teacherId == linkedEntityId()) ||
+        (isStudent() && resource.data.studentId == linkedEntityId());
+      allow create: if isValidId(assessmentId) && (
+        isAdmin() ||
+        (isTeacher() && request.resource.data.teacherId == linkedEntityId() && isAssignedTeacherForStudent(request.resource.data.studentId))
+      );
+      allow update: if isValidId(assessmentId) && (
+        isAdmin() ||
+        (isTeacher() && resource.data.teacherId == linkedEntityId() && request.resource.data.teacherId == linkedEntityId())
+      );
+      allow delete: if isValidId(assessmentId) && isAdmin();
+    }
+
+    // 7. academicSessions & 8. schoolSettings: Pentadbir urus penuh; semua pengguna berdaftar boleh baca
+    match /academicSessions/{sessionId} {
+      allow get, list: if hasUserProfile();
+      allow create, update, delete: if isValidId(sessionId) && isAdmin();
+    }
+
+    match /schoolSettings/{settingId} {
+      allow get, list: if hasUserProfile();
+      allow create, update, delete: if isValidId(settingId) && isAdmin();
+    }
+  }
+}
